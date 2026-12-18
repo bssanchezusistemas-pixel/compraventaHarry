@@ -440,6 +440,14 @@ function inferVehicleSubtype(product) {
   return "moto";
 }
 
+function getNumericPrice(product) {
+  if (typeof product.price_numeric === "number" && !Number.isNaN(product.price_numeric)) {
+    return product.price_numeric;
+  }
+  const digits = String(product.price || "").replace(/[^\d]/g, "");
+  return digits ? Number(digits) : Number.MAX_SAFE_INTEGER;
+}
+
 function mapProductToVehicle(product) {
   const m = product.metadata || {};
   return {
@@ -451,6 +459,7 @@ function mapProductToVehicle(product) {
     year: m.year || m.model_year || m.año || new Date().getFullYear(),
     mileage: m.mileage || m.kilometraje || m.kilometers || "Consultar",
     price: product.price || "",
+    price_numeric: getNumericPrice(product),
     image: getPrimaryImage(product),
     images: getAllImages(product),
   };
@@ -467,6 +476,7 @@ function mapProductToGold(product) {
     origin: m.origin || "",
     description: product.description || "",
     price: product.price || "",
+    price_numeric: getNumericPrice(product),
     image: getPrimaryImage(product),
     sub_items: m.sub_items || null,
   };
@@ -873,23 +883,8 @@ function renderMotos(appendOnly = false) {
     });
   }
 
-  // Sorting logic for motos
-  function getMotoBucket(m) {
-    const cleanName = m.name.toLowerCase().replace(/\s+/g, "");
-    if (cleanName.includes("nmax")) {
-      const mileageStr = m.mileage ? String(m.mileage).toLowerCase() : "";
-      const is0km = mileageStr.includes("0 km") || mileageStr.includes("0 kilómetros") || mileageStr.includes("0 kilometros");
-      const is2027 = m.year === 2027 || m.year === "2027";
-      if (is0km && is2027) return 1;
-      return 2;
-    }
-    if (cleanName.includes("crypton")) {
-      return 3;
-    }
-    return 4;
-  }
-  
-  motos.sort((a, b) => getMotoBucket(a) - getMotoBucket(b));
+  // Ordenar motos estrictamente de menor a mayor precio
+  motos.sort((a, b) => a.price_numeric - b.price_numeric);
 
   if (motos.length === 0) {
     if (!appendOnly) showEmpty(grid, "No hay motos disponibles en el momento.", true, "motos");
@@ -944,7 +939,8 @@ function renderOro() {
     showEmpty(grid, "No hay joyas de oro disponibles en el momento.", true, "joyas de oro");
     return;
   }
-  goldItems.forEach(g => grid.appendChild(buildGoldCard(g)));
+  const sortedGold = [...goldItems].sort((a, b) => a.price_numeric - b.price_numeric);
+  sortedGold.forEach(g => grid.appendChild(buildGoldCard(g)));
 }
 
 function renderAlquiler() {
